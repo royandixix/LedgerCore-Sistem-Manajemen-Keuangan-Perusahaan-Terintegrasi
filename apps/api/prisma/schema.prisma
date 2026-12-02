@@ -27,6 +27,7 @@ model Organization {
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   members OrganizationMember[]
+  accounts ChartOfAccount[]
 
   @@map("organizations")
 }
@@ -43,4 +44,46 @@ model OrganizationMember {
   @@unique([organizationId, authUserId])
   @@index([authUserId])
   @@map("organization_members")
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum AccountNormalBalance {
+  DEBIT
+  CREDIT
+}
+
+model ChartOfAccount {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  code           String               @db.VarChar(32)
+  name           String               @db.VarChar(120)
+  type           AccountType
+  normalBalance  AccountNormalBalance @map("normal_balance")
+
+  parentId String? @map("parent_id") @db.Uuid
+
+  isGroup  Boolean @default(false) @map("is_group")
+  isActive Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  parent ChartOfAccount? @relation("ChartOfAccountHierarchy", fields: [parentId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+
+  children ChartOfAccount[] @relation("ChartOfAccountHierarchy")
+
+  @@unique([organizationId, code])
+  @@unique([id, organizationId])
+  @@index([organizationId, type, isActive])
+  @@index([organizationId, parentId])
+  @@map("chart_of_accounts")
 }

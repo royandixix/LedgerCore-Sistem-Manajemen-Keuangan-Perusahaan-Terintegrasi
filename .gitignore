@@ -26,3 +26,8 @@ apps/api/src/generated/
 
 .DS_Store
 *.log
+
+/node_modules.zip
+*.backup
+*.backup.*
+.ledgercore-backups/
