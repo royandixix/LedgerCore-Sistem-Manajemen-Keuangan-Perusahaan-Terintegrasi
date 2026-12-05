@@ -19,15 +19,17 @@ enum RoleCode {
 }
 
 model Organization {
-  id              String   @id @default(uuid()) @db.Uuid
-  name            String   @db.VarChar(160)
-  slug            String   @unique @db.VarChar(80)
-  defaultCurrency String   @default("IDR") @map("default_currency") @db.VarChar(3)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  journalEntries  JournalEntry[]
+  id              String         @id @default(uuid()) @db.Uuid
+  name            String         @db.VarChar(160)
+  slug            String         @unique @db.VarChar(80)
+  defaultCurrency String         @default("IDR") @map("default_currency") @db.VarChar(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  members OrganizationMember[]
-  accounts ChartOfAccount[]
+  members       OrganizationMember[]
+  accounts      ChartOfAccount[]
+  fiscalPeriods FiscalPeriod[]
 
   @@map("organizations")
 }
@@ -60,6 +62,7 @@ enum AccountNormalBalance {
 }
 
 model ChartOfAccount {
+  journalLines   JournalLine[]
   id             String               @id @default(uuid()) @db.Uuid
   organizationId String               @map("organization_id") @db.Uuid
   code           String               @db.VarChar(32)
@@ -86,4 +89,87 @@ model ChartOfAccount {
   @@index([organizationId, type, isActive])
   @@index([organizationId, parentId])
   @@map("chart_of_accounts")
+}
+
+enum FiscalPeriodStatus {
+  OPEN
+  CLOSED
+}
+
+model FiscalPeriod {
+  journalEntries JournalEntry[]
+  id             String             @id @default(uuid()) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  name           String             @db.VarChar(120)
+  startDate      DateTime           @map("start_date") @db.Date
+  endDate        DateTime           @map("end_date") @db.Date
+  status         FiscalPeriodStatus @default(OPEN)
+
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedBy String?   @map("closed_by") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, name])
+  @@unique([id, organizationId])
+  @@index([organizationId, status])
+  @@index([organizationId, startDate, endDate])
+  @@map("fiscal_periods")
+}
+
+enum JournalEntryStatus {
+  DRAFT
+  POSTED
+}
+
+model JournalEntry {
+  id             String             @id @default(uuid()) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  fiscalPeriodId String             @map("fiscal_period_id") @db.Uuid
+  number         String             @db.VarChar(64)
+  entryDate      DateTime           @map("entry_date") @db.Date
+  description    String             @db.VarChar(500)
+  status         JournalEntryStatus @default(DRAFT)
+
+  createdBy String    @map("created_by") @db.Uuid
+  postedBy  String?   @map("posted_by") @db.Uuid
+  postedAt  DateTime? @map("posted_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  fiscalPeriod FiscalPeriod @relation(fields: [fiscalPeriodId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+
+  lines JournalLine[]
+
+  @@unique([organizationId, number])
+  @@unique([id, organizationId])
+  @@index([organizationId, entryDate, status])
+  @@index([fiscalPeriodId, organizationId])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  journalEntryId String @map("journal_entry_id") @db.Uuid
+  accountId      String @map("account_id") @db.Uuid
+  lineNo         Int    @map("line_no")
+
+  debit  Decimal @default(0) @db.Decimal(20, 2)
+  credit Decimal @default(0) @db.Decimal(20, 2)
+
+  journalEntry JournalEntry @relation(fields: [journalEntryId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+
+  account ChartOfAccount @relation(fields: [accountId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([journalEntryId, lineNo])
+  @@index([organizationId, accountId])
+  @@index([journalEntryId, organizationId])
+  @@map("journal_lines")
 }

@@ -25,6 +25,8 @@ const expected: Record<
   readonly PermissionCode[]
 > = {
   FINANCE_ADMIN: [
+    'fiscal-periods.read',
+    'fiscal-periods.manage',
     'workspace.read',
     'organizations.read',
     'users.read',
@@ -43,6 +45,7 @@ const expected: Record<
   ],
 
   ACCOUNTANT: [
+    'fiscal-periods.read',
     'workspace.read',
     'organizations.read',
     'accounts.read',
@@ -55,6 +58,8 @@ const expected: Record<
   ],
 
   FINANCE_MANAGER: [
+    'fiscal-periods.read',
+    'fiscal-periods.close',
     'workspace.read',
     'organizations.read',
     'accounts.read',
@@ -68,6 +73,7 @@ const expected: Record<
   ],
 
   AP_OFFICER: [
+    'fiscal-periods.read',
     'workspace.read',
     'organizations.read',
     'accounts.read',
@@ -78,6 +84,7 @@ const expected: Record<
   ],
 
   AR_OFFICER: [
+    'fiscal-periods.read',
     'workspace.read',
     'organizations.read',
     'accounts.read',
@@ -87,6 +94,7 @@ const expected: Record<
   ],
 
   AUDITOR: [
+    'fiscal-periods.read',
     'workspace.read',
     'organizations.read',
     'users.read',

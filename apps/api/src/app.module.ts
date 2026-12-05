@@ -1,3 +1,5 @@
+import { JournalEntriesModule } from './modules/accounting/journal-entries/journal-entries.module.js';
+import { FiscalPeriodsModule } from './modules/accounting/fiscal-periods/fiscal-periods.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { resolve } from 'node:path';
@@ -23,6 +25,8 @@ import { ChartOfAccountsModule } from './modules/accounting/chart-of-accounts/ch
     OrganizationsModule,
     UsersModule,
     ChartOfAccountsModule,
+    FiscalPeriodsModule,
+    JournalEntriesModule,
   ],
 })
 export class AppModule {}

@@ -13,6 +13,9 @@ export const ALL_PERMISSIONS = [
   'roles.manage',
   'accounts.read',
   'accounts.manage',
+  'fiscal-periods.read',
+  'fiscal-periods.manage',
+  'fiscal-periods.close',
   'journals.read',
   'journals.manage',
   'journals.post',
@@ -41,6 +44,8 @@ export const ORGANIZATION_PERMISSIONS:
   Record<MemberRole, readonly PermissionCode[]> = {
   FINANCE_ADMIN: [
     ...BASE,
+    'fiscal-periods.read',
+    'fiscal-periods.manage',
     'users.read', 'roles.read',
     'accounts.read', 'accounts.manage',
     'journals.read', 'journals.manage',
@@ -51,6 +56,7 @@ export const ORGANIZATION_PERMISSIONS:
   ],
   ACCOUNTANT: [
     ...BASE,
+    'fiscal-periods.read',
     'accounts.read',
     'journals.read', 'journals.manage',
     'expenses.read', 'payables.read',
@@ -58,6 +64,8 @@ export const ORGANIZATION_PERMISSIONS:
   ],
   FINANCE_MANAGER: [
     ...BASE,
+    'fiscal-periods.read',
+    'fiscal-periods.close',
     'accounts.read',
     'journals.read', 'journals.post',
     'expenses.read', 'expenses.approve',
@@ -66,18 +74,21 @@ export const ORGANIZATION_PERMISSIONS:
   ],
   AP_OFFICER: [
     ...BASE,
+    'fiscal-periods.read',
     'accounts.read', 'expenses.read',
     'payables.read', 'payables.manage',
     'reports.read',
   ],
   AR_OFFICER: [
     ...BASE,
+    'fiscal-periods.read',
     'accounts.read',
     'receivables.read', 'receivables.manage',
     'reports.read',
   ],
   AUDITOR: [
     ...BASE,
+    'fiscal-periods.read',
     'users.read', 'roles.read',
     'accounts.read', 'journals.read',
     'expenses.read', 'payables.read',

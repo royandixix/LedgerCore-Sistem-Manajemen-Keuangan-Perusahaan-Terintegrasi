@@ -1,3 +1,5 @@
+import type { Prisma } from '../../../generated/prisma/client.js';
+import { withAccountingLock } from '../accounting-lock.js';
 import {
   BadRequestException,
   ConflictException,
@@ -80,11 +82,13 @@ export class ChartOfAccountsService {
     });
   }
 
-  async get(organizationId: string, id: string) {
+  async get(organizationId: string, id: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     checkId(organizationId);
     checkId(id);
 
-    const account = await this.prisma.chartOfAccount.findFirst({
+    const account = await db.chartOfAccount.findFirst({
       where: { id, organizationId },
     });
 
@@ -100,6 +104,7 @@ export class ChartOfAccountsService {
     type: AccountType,
     parentId: string | null,
     accountId?: string,
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     const visited = new Set<string>();
     let cursor = parentId;
@@ -122,7 +127,7 @@ export class ChartOfAccountsService {
 
       visited.add(cursor);
 
-      const parent = await this.prisma.chartOfAccount.findFirst({
+      const parent = await db.chartOfAccount.findFirst({
         where: {
           id: cursor,
           organizationId,
@@ -187,32 +192,36 @@ export class ChartOfAccountsService {
       throw new BadRequestException('isGroup harus boolean.');
     }
 
-    await this.checkParent(
-      organizationId,
-      type,
-      parentId,
-    );
-
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { id: true },
-    });
-
-    if (!organization) {
-      throw new NotFoundException('Organisasi tidak ditemukan.');
-    }
-
-    return this.prisma.chartOfAccount.create({
-      data: {
+    return withAccountingLock(this.prisma, organizationId, async (tx) => {
+      await this.checkParent(
         organizationId,
-        code,
-        name,
         type,
-        normalBalance: normalBalanceFor(type),
         parentId,
-        isGroup: value.isGroup ?? false,
-      },
-    }).catch(databaseError);
+        undefined,
+        tx,
+      );
+
+      const organization = await tx.organization.findUnique({
+        where: { id: organizationId },
+        select: { id: true },
+      });
+
+      if (!organization) {
+        throw new NotFoundException('Organisasi tidak ditemukan.');
+      }
+
+      return tx.chartOfAccount.create({
+        data: {
+          organizationId,
+          code,
+          name,
+          type,
+          normalBalance: normalBalanceFor(type),
+          parentId,
+          isGroup: value.isGroup === true,
+        },
+      }).catch(databaseError);
+    });
   }
 
   async update(
@@ -220,149 +229,197 @@ export class ChartOfAccountsService {
     id: string,
     body: unknown,
   ) {
-    const current = await this.get(organizationId, id);
-    const value = objectBody(body);
+    checkId(organizationId);
+    checkId(id);
+    return withAccountingLock(this.prisma, organizationId, async (tx) => {
+      const current = await this.get(organizationId, id, tx);
+      const value = objectBody(body);
 
-    checkKeys(value, [
-      'code', 'name', 'type', 'parentId', 'isGroup',
-    ]);
+      checkKeys(value, [
+        'code', 'name', 'type', 'parentId', 'isGroup',
+      ]);
 
-    if (
-      value.code !== undefined &&
-      typeof value.code !== 'string'
-    ) {
-      throw new BadRequestException('Kode akun tidak valid.');
-    }
+      if (
+        value.code !== undefined &&
+        typeof value.code !== 'string'
+      ) {
+        throw new BadRequestException('Kode akun tidak valid.');
+      }
 
-    if (
-      value.name !== undefined &&
-      typeof value.name !== 'string'
-    ) {
-      throw new BadRequestException('Nama akun tidak valid.');
-    }
+      if (
+        value.name !== undefined &&
+        typeof value.name !== 'string'
+      ) {
+        throw new BadRequestException('Nama akun tidak valid.');
+      }
 
-    if (
-      value.isGroup !== undefined &&
-      typeof value.isGroup !== 'boolean'
-    ) {
-      throw new BadRequestException('isGroup harus boolean.');
-    }
+      if (
+        value.isGroup !== undefined &&
+        typeof value.isGroup !== 'boolean'
+      ) {
+        throw new BadRequestException('isGroup harus boolean.');
+      }
 
-    if (
-      value.parentId !== undefined &&
-      value.parentId !== null
-    ) {
-      checkId(value.parentId);
-    }
+      if (
+        value.parentId !== undefined &&
+        value.parentId !== null
+      ) {
+        checkId(value.parentId);
+      }
 
-    const requestedType =
-      value.type === undefined ? current.type : value.type;
+      const requestedType =
+        value.type === undefined ? current.type : value.type;
 
-    if (!isAccountType(requestedType)) {
-      throw new BadRequestException(
-        'Kategori akun tidak valid.',
-      );
-    }
-
-    const type = requestedType;
-
-    if (type !== current.type) {
-      const child = await this.prisma.chartOfAccount.findFirst({
-        where: { organizationId, parentId: id },
-        select: { id: true },
-      });
-
-      if (child) {
-        throw new ConflictException(
-          'Kategori akun tidak dapat diubah karena masih memiliki akun turunan.',
+      if (!isAccountType(requestedType)) {
+        throw new BadRequestException(
+          'Kategori akun tidak valid.',
         );
       }
-    }
 
-    const code = value.code === undefined
-      ? current.code
-      : normalizeAccountCode(value.code as string);
+      const type = requestedType;
 
-    const name = value.name === undefined
-      ? current.name
-      : (value.name as string).trim();
+      if (type !== current.type) {
+        const child = await tx.chartOfAccount.findFirst({
+          where: { organizationId, parentId: id },
+          select: { id: true },
+        });
 
-    const errors = validateAccountDraft({
-      code,
-      name,
-      type,
-    });
-
-    if (errors.length) {
-      throw new BadRequestException(errors);
-    }
-
-    const parentId = value.parentId === undefined
-      ? current.parentId
-      : value.parentId as string | null;
-
-    await this.checkParent(
-      organizationId,
-      type,
-      parentId,
-      id,
-    );
-
-    if (value.isGroup === false && current.isGroup) {
-      const child = await this.prisma.chartOfAccount.findFirst({
-        where: { organizationId, parentId: id },
-        select: { id: true },
-      });
-
-      if (child) {
-        throw new ConflictException(
-          'Akun masih memiliki akun turunan.',
-        );
+        if (child) {
+          throw new ConflictException(
+            'Kategori akun tidak dapat diubah karena masih memiliki akun turunan.',
+          );
+        }
       }
-    }
 
-    return this.prisma.chartOfAccount.update({
-      where: {
-        id_organizationId: { id, organizationId },
-      },
-      data: {
+      const code = value.code === undefined
+        ? current.code
+        : normalizeAccountCode(value.code as string);
+
+      const name = value.name === undefined
+        ? current.name
+        : (value.name as string).trim();
+
+      const errors = validateAccountDraft({
         code,
         name,
         type,
-        normalBalance: normalBalanceFor(type),
+      });
+
+      if (errors.length) {
+        throw new BadRequestException(errors);
+      }
+
+      const parentId = value.parentId === undefined
+        ? current.parentId
+        : value.parentId as string | null;
+
+      await this.checkParent(
+        organizationId,
+        type,
         parentId,
-        isGroup: value.isGroup === undefined
-          ? current.isGroup
-          : value.isGroup as boolean,
-      },
-    }).catch(databaseError);
+        id,
+        tx,
+      );
+
+      if (value.isGroup === false && current.isGroup) {
+        const child = await tx.chartOfAccount.findFirst({
+          where: { organizationId, parentId: id },
+          select: { id: true },
+        });
+
+        if (child) {
+          throw new ConflictException(
+            'Akun masih memiliki akun turunan.',
+          );
+        }
+      }
+
+      const structureChanged =
+        code !== current.code ||
+        parentId !== current.parentId ||
+        (value.type !== undefined && value.type !== current.type) ||
+        (value.isGroup !== undefined && value.isGroup !== current.isGroup);
+
+      if (structureChanged) {
+        const usage = await tx.journalLine.findFirst({
+          where: {
+            organizationId,
+            accountId: id,
+          },
+          select: { id: true },
+        });
+
+        if (usage) {
+          throw new ConflictException(
+            'Struktur akun tidak dapat diubah karena sudah digunakan dalam jurnal.',
+          );
+        }
+      }
+
+      return tx.chartOfAccount.update({
+        where: {
+          id_organizationId: { id, organizationId },
+        },
+        data: {
+          code,
+          name,
+          type,
+          normalBalance: normalBalanceFor(type),
+          parentId,
+          isGroup: value.isGroup === undefined
+            ? current.isGroup
+            : value.isGroup as boolean,
+        },
+      }).catch(databaseError);
+    });
   }
 
   async deactivate(organizationId: string, id: string) {
-    const account = await this.get(organizationId, id);
+    checkId(organizationId);
+    checkId(id);
+    return withAccountingLock(this.prisma, organizationId, async (tx) => {
+      const account = await this.get(organizationId, id, tx);
 
-    if (!account.isActive) return account;
+      if (!account.isActive) return account;
 
-    const activeChild = await this.prisma.chartOfAccount.findFirst({
-      where: {
-        organizationId,
-        parentId: id,
-        isActive: true,
-      },
-      select: { id: true },
+      const pending = await tx.journalLine.findFirst({
+        where: {
+          organizationId,
+          accountId: id,
+          journalEntry: {
+            status: 'DRAFT',
+          },
+        },
+        select: { id: true },
+      });
+
+      if (pending) {
+        throw new ConflictException(
+          'Akun masih digunakan dalam jurnal draft.',
+        );
+      }
+
+      const activeChild = await tx.chartOfAccount.findFirst({
+        where: {
+          organizationId,
+          parentId: id,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+
+      if (activeChild) {
+        throw new ConflictException(
+          'Nonaktifkan akun turunan terlebih dahulu.',
+        );
+      }
+
+      return tx.chartOfAccount.update({
+        where: {
+          id_organizationId: { id, organizationId },
+        },
+        data: { isActive: false },
+      }).catch(databaseError);
     });
-
-    if (activeChild) {
-      throw new ConflictException(
-        'Nonaktifkan akun turunan terlebih dahulu.',
-      );
-    }
-
-    return this.prisma.chartOfAccount.update({
-      where: {
-        id_organizationId: { id, organizationId },
-      },
-      data: { isActive: false },
-    }).catch(databaseError);
   }
 }
