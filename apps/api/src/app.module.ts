@@ -1,3 +1,5 @@
+import { TrialBalanceModule } from './modules/accounting/trial-balance/trial-balance.module.js';
+import { GeneralLedgerModule } from './modules/accounting/general-ledger/general-ledger.module.js';
 import { JournalEntriesModule } from './modules/accounting/journal-entries/journal-entries.module.js';
 import { FiscalPeriodsModule } from './modules/accounting/fiscal-periods/fiscal-periods.module.js';
 import { Module } from '@nestjs/common';
@@ -27,6 +29,8 @@ import { ChartOfAccountsModule } from './modules/accounting/chart-of-accounts/ch
     ChartOfAccountsModule,
     FiscalPeriodsModule,
     JournalEntriesModule,
+    GeneralLedgerModule,
+    TrialBalanceModule,
   ],
 })
 export class AppModule {}

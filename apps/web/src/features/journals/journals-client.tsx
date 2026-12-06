@@ -55,6 +55,7 @@ export type JournalRow = {
   fiscalPeriodId: string;
   number: string;
   entryDate: string;
+  updatedAt: string;
   description: string;
   status: "DRAFT" | "POSTED";
   lines: JournalLine[];
@@ -68,6 +69,7 @@ export type JournalView = {
   organizationId: string;
   isSuperAdmin: boolean;
   canManage: boolean;
+  canPost: boolean;
   status: "ready" | "session" | "forbidden" | "unavailable" | "choose";
   message: string;
   referenceError: string;
@@ -255,6 +257,7 @@ export function JournalsClient({
   organizationId,
   isSuperAdmin,
   canManage,
+  canPost,
   status,
   message,
   referenceError,
@@ -532,6 +535,134 @@ export function JournalsClient({
         text: error instanceof Error
           ? error.message
           : "Muat ulang daftar jurnal sebelum mencoba lagi.",
+      });
+    } finally {
+      requestLock.current = false;
+      setBusy(false);
+    }
+  }
+
+
+  async function postJournal(row: JournalRow) {
+    if (
+      !canPost ||
+      status !== "ready" ||
+      row.status !== "DRAFT" ||
+      row.organizationId !== organizationId ||
+      form ||
+      busy ||
+      pending ||
+      requestLock.current
+    ) {
+      return;
+    }
+
+    requestLock.current = true;
+    setBusy(true);
+
+    try {
+      const total = totals(row.lines);
+
+      if (!total.balanced) {
+        throw new Error("Jurnal belum seimbang.");
+      }
+
+      const confirmation = await Swal.fire({
+        icon: "warning",
+        title: "Posting jurnal?",
+        text:
+          `${row.number} dengan total ${formatMoney(total.debit)}. ` +
+          "Jurnal tidak dapat diedit setelah diposting.",
+        showCancelButton: true,
+        confirmButtonText: "Ya, Posting Jurnal",
+        cancelButtonText: "Batal",
+        confirmButtonColor: "#0284c7",
+        reverseButtons: true,
+      });
+
+      if (!confirmation.isConfirmed) return;
+
+      const supabase = createClient();
+
+      const { data, error } =
+        await supabase.auth.getSession();
+
+      const token = data.session?.access_token;
+
+      if (error || !token) {
+        throw new Error(
+          "Sesi berakhir. Silakan login kembali.",
+        );
+      }
+
+      const base = (
+        process.env.NEXT_PUBLIC_API_URL ??
+        "http://127.0.0.1:4000/api/v1"
+      ).replace(/\/+$/, "");
+
+      const response = await fetch(
+        `${base}/organizations/${encodeURIComponent(organizationId)}` +
+        `/journals/${encodeURIComponent(row.id)}/post`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            expectedUpdatedAt: row.updatedAt,
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(30000),
+        },
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        const detail = result?.message;
+
+        throw new Error(
+          Array.isArray(detail)
+            ? detail.join("\n")
+            : typeof detail === "string"
+              ? detail
+              : `Posting gagal (HTTP ${response.status}).`
+        );
+      }
+
+      if (
+        !result ||
+        result.id !== row.id ||
+        result.organizationId !== organizationId ||
+        result.status !== "POSTED" ||
+        typeof result.postedAt !== "string" ||
+        typeof result.postedBy !== "string"
+      ) {
+        throw new Error(
+          "Respons posting belum dapat diverifikasi. Muat ulang jurnal.",
+        );
+      }
+
+      setSelectedId(row.id);
+      refresh();
+
+      await Swal.fire({
+        icon: "success",
+        title: "Jurnal berhasil diposting",
+        text: "Jurnal telah dikunci dan tidak dapat diedit.",
+        timer: 2200,
+        showConfirmButton: false,
+      });
+    } catch (error) {
+      refresh();
+
+      await Swal.fire({
+        icon: "error",
+        title: "Posting belum terkonfirmasi",
+        text: error instanceof Error
+          ? error.message
+          : "Muat ulang daftar jurnal sebelum mencoba kembali.",
       });
     } finally {
       requestLock.current = false;
@@ -1011,6 +1142,25 @@ export function JournalsClient({
                             >
                               <Eye size={17} />
                             </button>
+
+
+                            {canPost && row.status === "DRAFT" && (
+                              <button
+                                type="button"
+                                title="Posting Jurnal"
+                                disabled={
+                                  busy ||
+                                  pending ||
+                                  Boolean(form) ||
+                                  !totals(row.lines).balanced
+                                }
+                                onClick={() => postJournal(row)}
+                                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <CheckCircle size={15} />
+                                Posting
+                              </button>
+                            )}
 
                             {writable && row.status === "DRAFT" && (
                               <button

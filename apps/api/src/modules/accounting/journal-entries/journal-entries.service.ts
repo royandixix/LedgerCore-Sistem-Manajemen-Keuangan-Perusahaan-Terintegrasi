@@ -433,6 +433,151 @@ export class JournalEntriesService {
     }
   }
 
+
+  async post(
+    organizationId: string,
+    id: string,
+    authUserId: string,
+    body: unknown,
+  ) {
+    const uuid =
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+    if (!uuid.test(authUserId)) {
+      throw new BadRequestException(
+        'Identitas pengguna posting tidak valid.',
+      );
+    }
+
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body)
+    ) {
+      throw new BadRequestException(
+        'Permintaan posting tidak valid.',
+      );
+    }
+
+    const payload = body as Record<string, unknown>;
+    const expectedUpdatedAt = payload.expectedUpdatedAt;
+
+    if (
+      Object.keys(payload).length !== 1 ||
+      typeof expectedUpdatedAt !== 'string' ||
+      !Number.isFinite(Date.parse(expectedUpdatedAt))
+    ) {
+      throw new BadRequestException(
+        'Versi jurnal wajib disertakan.',
+      );
+    }
+
+    const expectedVersion =
+      new Date(expectedUpdatedAt).toISOString();
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.lockOrganization(tx, organizationId);
+
+        const current = await tx.journalEntry.findUnique({
+          where: {
+            id_organizationId: {
+              id,
+              organizationId,
+            },
+          },
+          include: journalInclude,
+        });
+
+        if (!current) {
+          throw new NotFoundException(
+            'Jurnal tidak ditemukan.',
+          );
+        }
+
+        if (current.status !== 'DRAFT') {
+          throw new ConflictException(
+            'Jurnal sudah diposting dan tidak dapat diposting ulang.',
+          );
+        }
+
+        if (current.updatedAt.toISOString() !== expectedVersion) {
+          throw new ConflictException(
+            'Jurnal telah berubah. Muat ulang dan periksa kembali.',
+          );
+        }
+
+        const input: JournalInput = {
+          fiscalPeriodId: current.fiscalPeriodId,
+          entryDate: current.entryDate.toISOString().slice(0, 10),
+          description: current.description,
+          lines: current.lines.map((line) => ({
+            accountId: line.accountId,
+            debit: line.debit.toFixed(2),
+            credit: line.credit.toFixed(2),
+          })),
+        };
+
+        const validation = validateJournalDraft(input);
+
+        if (!validation.isValid) {
+          throw new BadRequestException(
+            validation.errors,
+          );
+        }
+
+        if (current.lines.some(
+          (line, index) => line.lineNo !== index + 1,
+        )) {
+          throw new BadRequestException(
+            'Urutan baris jurnal tidak valid.',
+          );
+        }
+
+        await this.validateReferences(
+          tx,
+          organizationId,
+          input,
+        );
+
+        const result = await tx.journalEntry.updateMany({
+          where: {
+            id,
+            organizationId,
+            status: 'DRAFT',
+            updatedAt: current.updatedAt,
+          },
+          data: {
+            status: 'POSTED',
+            postedAt: new Date(),
+            postedBy: authUserId,
+          },
+        });
+
+        if (result.count !== 1) {
+          throw new ConflictException(
+            'Jurnal berubah saat posting berlangsung.',
+          );
+        }
+
+        return tx.journalEntry.findUniqueOrThrow({
+          where: {
+            id_organizationId: {
+              id,
+              organizationId,
+            },
+          },
+          include: journalInclude,
+        });
+      },
+      {
+        isolationLevel: 'ReadCommitted',
+        maxWait: 10000,
+        timeout: 20000,
+      },
+    );
+  }
+
   private async nextNumber(
     tx: Transaction,
     organizationId: string,

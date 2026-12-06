@@ -84,6 +84,7 @@ export const config = {
     "/invoices/:path*",
     "/journals/:path*",
     "/ledger/:path*",
+    "/trial-balance/:path*",
     "/organizations/:path*",
     "/payables/:path*",
     "/receivables/:path*",

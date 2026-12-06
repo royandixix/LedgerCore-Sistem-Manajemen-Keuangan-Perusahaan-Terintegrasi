@@ -142,6 +142,20 @@ const MODULES: ModuleItem[] = [
     area: "Akuntansi",
   },
   {
+    title: "Neraca Saldo",
+    description: "Keseimbangan saldo debit dan kredit",
+    href: "/trial-balance",
+    icon: Layers3,
+    roles: [
+      "SUPER_ADMIN",
+      "FINANCE_ADMIN",
+      "ACCOUNTANT",
+      "FINANCE_MANAGER",
+      "AUDITOR",
+    ],
+    area: "Akuntansi",
+  },
+  {
     title: "Persetujuan",
     description: "Tinjauan transaksi",
     href: "/approvals",

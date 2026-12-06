@@ -28,9 +28,7 @@ import { FiscalPeriodsService } from './fiscal-periods.service.js';
 @OrganizationParam('organizationId')
 @UseGuards(AuthGuard, PermissionsGuard)
 export class FiscalPeriodsController {
-  constructor(
-    private readonly periods: FiscalPeriodsService,
-  ) {}
+  constructor(private readonly periods: FiscalPeriodsService) {}
 
   @Get()
   @RequiredPermissions('fiscal-periods.read')
@@ -41,16 +39,7 @@ export class FiscalPeriodsController {
     return this.periods.list(organizationId);
   }
 
-  @Get(':id')
-  @RequiredPermissions('fiscal-periods.read')
-  get(
-    @Param('organizationId', ParseUUIDPipe)
-    organizationId: string,
-    @Param('id', ParseUUIDPipe)
-    id: string,
-  ) {
-    return this.periods.get(organizationId, id);
-  }
+
 
   @Post()
   @RequiredPermissions('fiscal-periods.manage')
@@ -86,15 +75,9 @@ export class FiscalPeriodsController {
     const user = request.ledgerUser;
 
     if (!user) {
-      throw new UnauthorizedException(
-        'Identitas pengguna tidak ditemukan.',
-      );
+      throw new UnauthorizedException('Identitas pengguna tidak ditemukan.');
     }
 
-    return this.periods.close(
-      organizationId,
-      id,
-      user.id,
-    );
+    return this.periods.close(organizationId, id, user.id);
   }
 }

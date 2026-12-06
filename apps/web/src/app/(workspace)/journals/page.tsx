@@ -77,6 +77,7 @@ function isJournal(value: unknown): value is JournalRow {
     typeof row.fiscalPeriodId === "string" &&
     typeof row.number === "string" &&
     typeof row.entryDate === "string" &&
+    typeof row.updatedAt === "string" &&
     typeof row.description === "string" &&
     (row.status === "DRAFT" || row.status === "POSTED") &&
     Array.isArray(row.lines) &&
@@ -109,6 +110,7 @@ async function loadView(
     organizationId: "",
     isSuperAdmin: false,
     canManage: false,
+    canPost: false,
     status: "session",
     message: "Sesi belum dapat diverifikasi.",
     referenceError: "",
@@ -237,6 +239,7 @@ async function loadView(
   }
 
   const canManage = permissions.includes("journals.manage");
+  const canPost = permissions.includes("journals.post");
   const path = `/organizations/${organizationId}`;
 
   const result = await api(`${path}/journals`, token);
@@ -323,6 +326,7 @@ async function loadView(
     accounts,
     periods,
     canManage,
+    canPost,
     referenceError,
     status: "ready",
     message: "",

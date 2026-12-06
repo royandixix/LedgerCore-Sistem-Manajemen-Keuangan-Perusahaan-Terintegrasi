@@ -31,6 +31,8 @@ model Organization {
   accounts      ChartOfAccount[]
   fiscalPeriods FiscalPeriod[]
 
+  invoices Invoice[]
+
   @@map("organizations")
 }
 
@@ -172,4 +174,70 @@ model JournalLine {
   @@index([organizationId, accountId])
   @@index([journalEntryId, organizationId])
   @@map("journal_lines")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+model Invoice {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+
+  number       String   @db.VarChar(64)
+  customerName String   @map("customer_name") @db.VarChar(160)
+  invoiceDate  DateTime @map("invoice_date") @db.Date
+  dueDate      DateTime @map("due_date") @db.Date
+  currency     String   @default("IDR") @db.VarChar(3)
+
+  status InvoiceStatus @default(DRAFT)
+
+  subtotal      Decimal @db.Decimal(20, 2)
+  discountTotal Decimal @map("discount_total") @db.Decimal(20, 2)
+  taxTotal      Decimal @map("tax_total") @db.Decimal(20, 2)
+  grandTotal    Decimal @map("grand_total") @db.Decimal(20, 2)
+
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  items InvoiceItem[]
+
+  @@unique([organizationId, number])
+  @@unique([id, organizationId])
+  @@index([organizationId, status, invoiceDate])
+  @@index([organizationId, dueDate])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  invoiceId      String @map("invoice_id") @db.Uuid
+
+  lineNo      Int     @map("line_no")
+  description String  @db.VarChar(250)
+  quantity    Decimal @db.Decimal(15, 3)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(20, 2)
+
+  discountBps Int @default(0) @map("discount_bps")
+  taxBps      Int @default(0) @map("tax_bps")
+
+  subtotal       Decimal @db.Decimal(20, 2)
+  discountAmount Decimal @map("discount_amount") @db.Decimal(20, 2)
+  taxableAmount  Decimal @map("taxable_amount") @db.Decimal(20, 2)
+  taxAmount      Decimal @map("tax_amount") @db.Decimal(20, 2)
+  total          Decimal @db.Decimal(20, 2)
+
+  invoice Invoice @relation(fields: [invoiceId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([invoiceId, lineNo])
+  @@index([organizationId, invoiceId])
+  @@map("invoice_items")
 }

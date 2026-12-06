@@ -103,4 +103,35 @@ export class JournalEntriesController {
       body,
     );
   }
+
+  @Patch(':id/post')
+  @RequiredPermissions('journals.post')
+  post(
+    @Param('organizationId', ParseUUIDPipe)
+    organizationId: string,
+
+    @Param('id', ParseUUIDPipe)
+    id: string,
+
+    @Req()
+    request: AuthenticatedRequest,
+
+    @Body()
+    body: unknown,
+  ) {
+    const authUserId = request.ledgerUser?.id;
+
+    if (!authUserId) {
+      throw new UnauthorizedException(
+        'Identitas pengguna tidak ditemukan.',
+      );
+    }
+
+    return this.journals.post(
+      organizationId,
+      id,
+      authUserId,
+      body,
+    );
+  }
 }
