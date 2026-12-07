@@ -66,7 +66,6 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
-
 function FiscalDatePicker({
   value,
   onChange,
@@ -148,16 +147,12 @@ export function FiscalPeriodsClient({
 
   const ready = status === "ready";
 
-  const writable =
-    ready && canManage && !!organizationId;
+  const writable = ready && canManage && !!organizationId;
 
-  const closable =
-    ready && canClose && !!organizationId;
+  const closable = ready && canClose && !!organizationId;
 
   const currentForm =
-    writable && form?.organizationId === organizationId
-      ? form
-      : null;
+    writable && form?.organizationId === organizationId ? form : null;
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -168,8 +163,7 @@ export function FiscalPeriodsClient({
         period.startDate.includes(keyword) ||
         period.endDate.includes(keyword);
 
-      const matchesStatus =
-        filter === "ALL" || period.status === filter;
+      const matchesStatus = filter === "ALL" || period.status === filter;
 
       return matchesSearch && matchesStatus;
     });
@@ -218,11 +212,7 @@ export function FiscalPeriodsClient({
     setFormError("");
   }
 
-  async function mutate(
-    path: string,
-    method: "POST" | "PATCH",
-    body?: object,
-  ) {
+  async function mutate(path: string, method: "POST" | "PATCH", body?: object) {
     const supabase = createClient();
 
     const { data, error } = await supabase.auth.getSession();
@@ -234,8 +224,7 @@ export function FiscalPeriodsClient({
     }
 
     const base = (
-      process.env.NEXT_PUBLIC_API_URL ??
-      "http://127.0.0.1:4000/api/v1"
+      process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4000/api/v1"
     ).replace(/\/+$/, "");
 
     const response = await fetch(
@@ -369,9 +358,7 @@ export function FiscalPeriodsClient({
       await Swal.fire({
         icon: "error",
         title: "Penutupan tidak dapat dikonfirmasi",
-        text: error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan.",
+        text: error instanceof Error ? error.message : "Terjadi kesalahan.",
       });
     } finally {
       requestLock.current = false;
@@ -381,7 +368,6 @@ export function FiscalPeriodsClient({
 
   return (
     <div className="space-y-5 text-slate-800">
-
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold tracking-widest text-slate-400">
@@ -404,8 +390,10 @@ export function FiscalPeriodsClient({
       </header>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-
-        <label htmlFor="fiscal-organization" className="mb-2 block text-xs font-bold text-slate-600">
+        <label
+          htmlFor="fiscal-organization"
+          className="mb-2 block text-xs font-bold text-slate-600"
+        >
           Organisasi
         </label>
 
@@ -438,11 +426,13 @@ export function FiscalPeriodsClient({
             Organisasi sesuai keanggotaan akun Anda.
           </p>
         )}
-
       </section>
 
       {!ready && (
-        <div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+        >
           <CircleAlert size={20} className="shrink-0" />
           <p>{message}</p>
         </div>
@@ -451,7 +441,6 @@ export function FiscalPeriodsClient({
       {ready && (
         <>
           <section className="grid gap-3 sm:grid-cols-3">
-
             {stats.map(({ title, value, icon: Icon }) => (
               <article
                 key={title}
@@ -469,13 +458,10 @@ export function FiscalPeriodsClient({
                 </p>
               </article>
             ))}
-
           </section>
 
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
-
               <div>
                 <h2 className="font-bold">Daftar Periode Fiskal</h2>
                 <p className="mt-1 text-xs text-slate-500">
@@ -484,7 +470,6 @@ export function FiscalPeriodsClient({
               </div>
 
               <div className="flex flex-wrap gap-2">
-
                 <button
                   type="button"
                   aria-label="Muat ulang periode"
@@ -511,14 +496,15 @@ export function FiscalPeriodsClient({
                     Mode baca
                   </span>
                 )}
-
               </div>
             </div>
 
             <div className="grid gap-3 border-b border-slate-100 p-5 sm:grid-cols-[1fr_190px]">
-
               <div className="relative">
-                <Search size={17} className="absolute left-3 top-3.5 text-slate-400" />
+                <Search
+                  size={17}
+                  className="absolute left-3 top-3.5 text-slate-400"
+                />
 
                 <input
                   aria-label="Cari periode fiskal"
@@ -539,13 +525,10 @@ export function FiscalPeriodsClient({
                 <option value="OPEN">Terbuka</option>
                 <option value="CLOSED">Tertutup</option>
               </select>
-
             </div>
 
             <div className="overflow-x-auto">
-
               <table className="w-full min-w-[740px] text-left text-xs">
-
                 <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-5 py-4">Nama periode</th>
@@ -557,13 +540,9 @@ export function FiscalPeriodsClient({
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
-
                   {filtered.map((period) => (
                     <tr key={period.id} className="hover:bg-slate-50">
-
-                      <td className="px-5 py-5 font-semibold">
-                        {period.name}
-                      </td>
+                      <td className="px-5 py-5 font-semibold">{period.name}</td>
 
                       <td className="px-5 py-5">
                         {formatDate(period.startDate)}
@@ -574,21 +553,19 @@ export function FiscalPeriodsClient({
                       </td>
 
                       <td className="px-5 py-5">
-
-                        <span className={
-                          period.status === "OPEN"
-                            ? "rounded-full bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700"
-                            : "rounded-full bg-slate-100 px-3 py-1.5 font-semibold text-slate-600"
-                        }>
+                        <span
+                          className={
+                            period.status === "OPEN"
+                              ? "rounded-full bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700"
+                              : "rounded-full bg-slate-100 px-3 py-1.5 font-semibold text-slate-600"
+                          }
+                        >
                           {period.status === "OPEN" ? "Terbuka" : "Tertutup"}
                         </span>
-
                       </td>
 
                       <td className="px-5 py-5">
-
                         <div className="flex items-center gap-2">
-
                           {period.status === "OPEN" && writable && (
                             <button
                               type="button"
@@ -617,26 +594,21 @@ export function FiscalPeriodsClient({
                             </span>
                           )}
 
-                          {period.status === "OPEN" && !writable && !closable && (
-                            <span className="text-slate-400">Lihat saja</span>
-                          )}
-
+                          {period.status === "OPEN" &&
+                            !writable &&
+                            !closable && (
+                              <span className="text-slate-400">Lihat saja</span>
+                            )}
                         </div>
-
                       </td>
-
                     </tr>
                   ))}
-
                 </tbody>
-
               </table>
-
             </div>
 
             {!filtered.length && (
               <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
-
                 <CalendarDays size={36} className="text-slate-300" />
 
                 <h3 className="text-sm font-bold text-slate-600">
@@ -650,14 +622,12 @@ export function FiscalPeriodsClient({
                     ? "Sesuaikan pencarian atau filter."
                     : "Periode fiskal akan muncul setelah ditambahkan."}
                 </p>
-
               </div>
             )}
 
             <footer className="border-t border-slate-100 px-5 py-4 text-xs text-slate-500">
               Menampilkan {filtered.length} dari {periods.length} periode
             </footer>
-
           </section>
         </>
       )}
@@ -671,10 +641,8 @@ export function FiscalPeriodsClient({
         }}
         className="fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl bg-white p-6 text-slate-800 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm"
       >
-
         {currentForm && (
           <>
-
             <h2 id="fiscal-dialog-title" className="text-xl font-bold">
               {currentForm.id ? "Edit Periode Fiskal" : "Tambah Periode Fiskal"}
             </h2>
@@ -684,76 +652,78 @@ export function FiscalPeriodsClient({
             </p>
 
             <form onSubmit={savePeriod} className="mt-6 space-y-5">
-
               <label className="block text-sm font-semibold">
                 Nama periode
-
                 <input
                   required
                   minLength={2}
                   maxLength={120}
                   disabled={busy}
                   value={currentForm.name}
-                  onChange={(event) => setForm({
-                    ...currentForm,
-                    name: event.target.value,
-                  })}
+                  onChange={(event) =>
+                    setForm({
+                      ...currentForm,
+                      name: event.target.value,
+                    })
+                  }
                   placeholder="Desember 2026"
                   className={`${inputClass} mt-2`}
                 />
               </label>
 
               <div className="grid gap-4 sm:grid-cols-2">
-
                 <label className="block text-sm font-semibold">
                   Tanggal mulai
-
                   <FiscalDatePicker
                     label="Tanggal mulai"
                     disabled={busy}
                     value={currentForm.startDate}
-                    onChange={(value) => setForm({
-                      ...currentForm,
-                      startDate: value,
-                      endDate:
-                        currentForm.endDate < value
-                          ? ""
-                          : currentForm.endDate,
-                    })}
+                    onChange={(value) =>
+                      setForm({
+                        ...currentForm,
+                        startDate: value,
+                        endDate:
+                          currentForm.endDate < value
+                            ? ""
+                            : currentForm.endDate,
+                      })
+                    }
                   />
                 </label>
 
                 <label className="block text-sm font-semibold">
                   Tanggal berakhir
-
                   <FiscalDatePicker
                     label="Tanggal berakhir"
                     disabled={busy}
                     min={currentForm.startDate || undefined}
                     value={currentForm.endDate}
-                    onChange={(value) => setForm({
-                      ...currentForm,
-                      endDate: value,
-                    })}
+                    onChange={(value) =>
+                      setForm({
+                        ...currentForm,
+                        endDate: value,
+                      })
+                    }
                   />
                 </label>
-
               </div>
 
               <div className="rounded-lg border border-sky-100 bg-sky-50 p-4 text-xs leading-6 text-sky-800">
-                Periode baru akan berstatus terbuka. Rentang tanggal tidak
-                boleh bertumpang tindih dengan periode lain dalam organisasi
-                yang sama.
+                Periode baru akan berstatus terbuka. Rentang tanggal tidak boleh
+                bertumpang tindih dengan periode lain dalam organisasi yang
+                sama.
               </div>
 
               {formError && (
-                <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                <p
+                  role="alert"
+                  className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+                >
                   {formError}
                 </p>
               )}
 
               <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
-
                 <button
                   type="button"
                   disabled={busy}
@@ -770,15 +740,11 @@ export function FiscalPeriodsClient({
                 >
                   {busy ? "Memproses..." : "Simpan Periode"}
                 </button>
-
               </div>
-
             </form>
           </>
         )}
-
       </dialog>
-
     </div>
   );
 }
