@@ -17,14 +17,11 @@ export function isValidFiscalDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00.000Z`);
 
   return (
-    !Number.isNaN(date.getTime()) &&
-    date.toISOString().slice(0, 10) === value
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
   );
 }
 
-export function validateFiscalPeriod(
-  draft: FiscalPeriodDraft,
-): string[] {
+export function validateFiscalPeriod(draft: FiscalPeriodDraft): string[] {
   const errors: string[] = [];
   const name = draft.name.trim();
 
@@ -43,11 +40,7 @@ export function validateFiscalPeriod(
     errors.push('Tanggal berakhir tidak valid.');
   }
 
-  if (
-    validStart &&
-    validEnd &&
-    draft.startDate > draft.endDate
-  ) {
+  if (validStart && validEnd && draft.startDate > draft.endDate) {
     errors.push('Tanggal mulai tidak boleh melebihi tanggal berakhir.');
   }
 
@@ -58,10 +51,7 @@ export function periodsOverlap(
   first: FiscalPeriodRange,
   second: FiscalPeriodRange,
 ): boolean {
-  return (
-    first.startDate <= second.endDate &&
-    second.startDate <= first.endDate
-  );
+  return first.startDate <= second.endDate && second.startDate <= first.endDate;
 }
 
 export function isDateWithinPeriod(
@@ -80,14 +70,9 @@ export function canPostInFiscalPeriod(
   date: string,
   period: FiscalPeriodRange,
 ): boolean {
-  return (
-    status === 'OPEN' &&
-    isDateWithinPeriod(date, period)
-  );
+  return status === 'OPEN' && isDateWithinPeriod(date, period);
 }
 
-export function canEditFiscalPeriod(
-  status: FiscalPeriodStatus,
-): boolean {
+export function canEditFiscalPeriod(status: FiscalPeriodStatus): boolean {
   return status === 'OPEN';
 }

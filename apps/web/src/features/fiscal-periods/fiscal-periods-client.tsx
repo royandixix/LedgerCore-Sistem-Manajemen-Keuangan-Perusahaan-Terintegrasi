@@ -539,6 +539,8 @@ export function FiscalPeriodsClient({
                   </tr>
                 </thead>
 
+                
+
                 <tbody className="divide-y divide-slate-100">
                   {filtered.map((period) => (
                     <tr key={period.id} className="hover:bg-slate-50">
